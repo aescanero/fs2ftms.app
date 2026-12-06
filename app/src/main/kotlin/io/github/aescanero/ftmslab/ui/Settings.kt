@@ -283,7 +283,7 @@ private fun SyncSection(state: SyncState, onFile: (Uri) -> Unit, onSyncNow: () -
             else -> stringResource(
                 R.string.sync_last,
                 DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(last)),
-            ) + " · " + stringResource(R.string.sync_result, state.received, state.sent)
+            ) + " · " + stringResource(R.string.sync_result, state.received, state.sent, state.fileSessions)
         },
         style = MaterialTheme.typography.bodySmall,
     )

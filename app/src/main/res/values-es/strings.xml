@@ -160,7 +160,7 @@
     <string name="sync_never">Aún no se ha sincronizado.</string>
     <string name="sync_now">Sincronizar ahora</string>
     <string name="sync_open">Abrir fichero existente</string>
-    <string name="sync_result">%1$d recibidas, %2$d enviadas</string>
+    <string name="sync_result">%1$d recibidas, %2$d enviadas · %3$d en el fichero</string>
     <string name="sync_running">Sincronizando…</string>
     <string name="sync_stop">Dejar de sincronizar</string>
     <string name="sync_title">Sincronización entre dispositivos</string>

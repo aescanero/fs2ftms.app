@@ -23,6 +23,8 @@ data class SyncState(
     val lastSyncAtMs: Long? = null,
     val received: Int = 0,
     val sent: Int = 0,
+    /** Sesiones que hay en el fichero tras la última sincronización. */
+    val fileSessions: Int = 0,
     /** Mensaje técnico del último fallo (en inglés), o null. */
     val error: String? = null,
 )
@@ -80,10 +82,10 @@ class FileSync(private val context: Context, private val container: AppContainer
         val resolver = context.contentResolver
         val temp = File(context.cacheDir, "sync.db")
         try {
-            temp.delete()
-            File(temp.path + "-journal").delete()
+            deleteTemp(temp)
             val input = resolver.openInputStream(target) ?: error("Cannot read the sync file")
             input.use { source -> temp.outputStream().use { source.copyTo(it) } }
+            val readBytes = temp.length()
             // Un fichero vacío es uno recién creado: SQLite lo inicializa.
             if (temp.length() == 0L) {
                 temp.delete()
@@ -108,16 +110,27 @@ class FileSync(private val context: Context, private val container: AppContainer
             }
             val now = System.currentTimeMillis()
             prefs.edit().putLong(KEY_LAST, now).apply()
-            container.eventLog.add("Sync", "Synced: ${result.received} received, ${result.sent} sent")
-            _state.update { it.copy(lastSyncAtMs = now, received = result.received, sent = result.sent) }
+            container.eventLog.add(
+                "Sync",
+                "Synced $target: read $readBytes bytes with ${result.remoteBefore} sessions; " +
+                    "${result.received} received, ${result.sent} sent, ${result.fileSessions} in file",
+            )
+            _state.update {
+                it.copy(lastSyncAtMs = now, received = result.received, sent = result.sent, fileSessions = result.fileSessions)
+            }
         } catch (e: Exception) {
             val message = e.message ?: e.javaClass.simpleName
             container.eventLog.add("Sync", "Sync failed: $message")
             _state.update { it.copy(error = message) }
         } finally {
-            temp.delete()
+            deleteTemp(temp)
             _state.update { it.copy(running = false) }
         }
+    }
+
+    /** Borra la copia temporal y los ficheros auxiliares de SQLite que pudieran quedar. */
+    private fun deleteTemp(temp: File) {
+        listOf("", "-journal", "-wal", "-shm").forEach { File(temp.path + it).delete() }
     }
 
     private companion object {

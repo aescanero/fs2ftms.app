@@ -24,6 +24,10 @@ class SyncEngine(private val dao: SessionDao) {
         /** Ids locales de las sesiones nuevas traídas del fichero. */
         val receivedSessionIds: List<Long>,
         val profiles: List<ProfileRow>,
+        /** Sesiones que quedan en el fichero tras sincronizar (diagnóstico). */
+        val fileSessions: Int,
+        /** Tamaño leído del fichero en bytes antes de sincronizar (diagnóstico). */
+        val remoteBefore: Int,
     )
 
     suspend fun sync(file: File, localProfiles: List<ProfileRow>, excludedMachine: String): Result {
@@ -116,7 +120,8 @@ class SyncEngine(private val dao: SessionDao) {
                 val merged = (localProfileMap.keys + remoteProfiles.keys)
                     .filter { it !in profiles.deleteLocal && it !in profiles.deleteRemote }
                     .mapNotNull { address -> if (address in profiles.toLocal) remoteProfiles[address] else localProfileMap[address] }
-                return Result(received.size, sessions.toRemote.size, received, merged)
+                val fileSessions = db.rawQuery("SELECT COUNT(*) FROM sessions", null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+                return Result(received.size, sessions.toRemote.size, received, merged, fileSessions, remote.size)
             } finally {
                 db.endTransaction()
             }
