@@ -152,6 +152,8 @@
     <string name="status_recording">Grabando</string>
     <string name="status_recording_demo">Grabando · demostración</string>
     <string name="status_waiting">Esperando datos: empieza a moverte</string>
+    <string name="sync_check">Comparar con el fichero</string>
+    <string name="sync_checking">Comparando…</string>
     <string name="sync_create">Crear fichero</string>
     <string name="sync_error">No se pudo sincronizar: %1$s</string>
     <string name="sync_file">Fichero: %1$s</string>

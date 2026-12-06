@@ -153,6 +153,8 @@
     <string name="status_recording">Recording</string>
     <string name="status_recording_demo">Recording · demo</string>
     <string name="status_waiting">Waiting for data: start moving</string>
+    <string name="sync_check">Compare with the file</string>
+    <string name="sync_checking">Comparing…</string>
     <string name="sync_create">Create file</string>
     <string name="sync_error">Could not sync: %1$s</string>
     <string name="sync_file">File: %1$s</string>

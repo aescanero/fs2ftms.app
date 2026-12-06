@@ -130,6 +130,70 @@ class SyncEngine(private val dao: SessionDao) {
         }
     }
 
+    /** Diferencias entre la base local y el fichero, sin modificar ninguno de los dos. */
+    data class Report(
+        val format: String?,
+        val tables: List<String>,
+        val localSessions: Map<String, Long>,
+        val remoteSessions: Map<String, Long>,
+        val remoteSamples: Map<String, Int>,
+        val localProfiles: Map<String, Long>,
+        val remoteProfiles: Map<String, Long>,
+        val localTombstones: Int,
+        val remoteTombstones: Int,
+        val sessionPlan: SyncPlanner.Plan,
+        val profilePlan: SyncPlanner.Plan,
+    )
+
+    /** Compara sin escribir. Un fichero inexistente o vacío se trata como fichero sin datos. */
+    suspend fun compare(file: File?, localProfiles: List<ProfileRow>, excludedMachine: String): Report {
+        val local = dao.finishedSessions().filter { it.machineName != excludedMachine }
+            .associate { it.startedAtMs.toString() to it.updatedAtMs }
+        val localProfileMap = localProfiles.associate { it.address to it.updatedAtMs }
+        val localTombstones = dao.tombstones()
+        val db = file?.takeIf { it.length() > 0 }?.let { SQLiteDatabase.openDatabase(it.path, null, SQLiteDatabase.OPEN_READONLY) }
+        try {
+            val tables = db?.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name", null)?.use { c ->
+                buildList { while (c.moveToNext()) add(c.getString(0)) }
+            }.orEmpty()
+            fun has(table: String) = db != null && table in tables
+            val format = if (has("meta")) {
+                db!!.rawQuery("SELECT value FROM meta WHERE key = 'format'", null).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            } else {
+                null
+            }
+            val remote = if (has("sessions")) readStamps(db!!, "SELECT startedAtMs, updatedAtMs FROM sessions") else emptyMap()
+            val samples = if (has("samples")) {
+                db!!.rawQuery("SELECT sessionStartedAtMs, COUNT(*) FROM samples GROUP BY sessionStartedAtMs", null).use { c ->
+                    buildMap { while (c.moveToNext()) put(c.getLong(0).toString(), c.getInt(1)) }
+                }
+            } else {
+                emptyMap()
+            }
+            val remoteProfiles = if (has("profiles")) readProfiles(db!!).mapValues { it.value.updatedAtMs } else emptyMap()
+            val remoteTombstones = if (has("tombstones")) readTombstones(db!!) else emptyList()
+            val tombstones = (localTombstones.map { Triple(it.kind, it.key, it.atMs) } + remoteTombstones)
+                .groupBy { it.first to it.second }
+                .mapValues { (_, list) -> list.maxOf { it.third } }
+            fun tombstonesOf(kind: String) = tombstones.filterKeys { it.first == kind }.mapKeys { it.key.second }
+            return Report(
+                format = format,
+                tables = tables,
+                localSessions = local,
+                remoteSessions = remote,
+                remoteSamples = samples,
+                localProfiles = localProfileMap,
+                remoteProfiles = remoteProfiles,
+                localTombstones = localTombstones.size,
+                remoteTombstones = remoteTombstones.size,
+                sessionPlan = SyncPlanner.plan(local, remote, tombstonesOf(Tombstones.SESSION)),
+                profilePlan = SyncPlanner.plan(localProfileMap, remoteProfiles, tombstonesOf(Tombstones.PROFILE)),
+            )
+        } finally {
+            db?.close()
+        }
+    }
+
     private fun createSchema(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
         db.execSQL(

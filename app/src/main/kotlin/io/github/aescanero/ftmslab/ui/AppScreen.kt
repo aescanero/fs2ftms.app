@@ -191,6 +191,7 @@ fun AppScreen(
                 onSyncFile = { vm.setSyncFile(it) },
                 onSyncNow = { vm.syncNow() },
                 onSyncStop = { vm.stopSync() },
+                onSyncCheck = { vm.checkSync() },
             )
         }
     }

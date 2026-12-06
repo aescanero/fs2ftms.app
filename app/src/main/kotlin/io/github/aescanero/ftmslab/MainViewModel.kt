@@ -149,6 +149,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun stopSync() = container.sync.clear()
 
+    fun checkSync() = container.sync.check()
+
     fun refreshHealthConnect() {
         viewModelScope.launch(Dispatchers.IO) {
             _healthConnectStatus.value = container.healthConnect.status()

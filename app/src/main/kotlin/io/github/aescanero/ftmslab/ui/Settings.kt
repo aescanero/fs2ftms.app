@@ -36,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -68,6 +70,7 @@ internal fun SettingsTab(
     onSyncFile: (Uri) -> Unit,
     onSyncNow: () -> Unit,
     onSyncStop: () -> Unit,
+    onSyncCheck: () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // En pantallas anchas el contenido se reparte en dos columnas de lectura cómoda.
@@ -84,7 +87,7 @@ internal fun SettingsTab(
                 Column(Modifier.widthIn(max = 560.dp).weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     HealthConnectSection(healthConnect, onHealthConnectToggle, onHealthConnectSend, onHealthConnectRefresh)
                     HorizontalDivider()
-                    SyncSection(sync, onSyncFile, onSyncNow, onSyncStop)
+                    SyncSection(sync, settings.debug, onSyncFile, onSyncNow, onSyncStop, onSyncCheck)
                     HorizontalDivider()
                     OptionsSection(settings, onDebug, onDemo, onCreateDemoSession)
                     HorizontalDivider()
@@ -102,7 +105,7 @@ internal fun SettingsTab(
                 HorizontalDivider()
                 HealthConnectSection(healthConnect, onHealthConnectToggle, onHealthConnectSend, onHealthConnectRefresh)
                 HorizontalDivider()
-                SyncSection(sync, onSyncFile, onSyncNow, onSyncStop)
+                SyncSection(sync, settings.debug, onSyncFile, onSyncNow, onSyncStop, onSyncCheck)
                 HorizontalDivider()
                 OptionsSection(settings, onDebug, onDemo, onCreateDemoSession)
                 HorizontalDivider()
@@ -257,7 +260,14 @@ private fun HealthConnectSection(
 }
 
 @Composable
-private fun SyncSection(state: SyncState, onFile: (Uri) -> Unit, onSyncNow: () -> Unit, onStop: () -> Unit) {
+private fun SyncSection(
+    state: SyncState,
+    debug: Boolean,
+    onFile: (Uri) -> Unit,
+    onSyncNow: () -> Unit,
+    onStop: () -> Unit,
+    onCheck: () -> Unit,
+) {
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         uri?.let(onFile)
     }
@@ -296,6 +306,19 @@ private fun SyncSection(state: SyncState, onFile: (Uri) -> Unit, onSyncNow: () -
         }
         OutlinedButton(onClick = onStop, enabled = !state.running, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.sync_stop))
+        }
+    }
+    // Depuración: compara la base local con el fichero sin escribir en ninguno.
+    if (debug) {
+        OutlinedButton(
+            onClick = onCheck,
+            enabled = !state.running && !state.checking,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text(stringResource(if (state.checking) R.string.sync_checking else R.string.sync_check)) }
+        state.report?.let { report ->
+            SelectionContainer {
+                Text(report, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+            }
         }
     }
 }
