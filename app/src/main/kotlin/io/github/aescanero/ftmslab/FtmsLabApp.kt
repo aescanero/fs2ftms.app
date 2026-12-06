@@ -73,7 +73,7 @@ class AppContainer(context: Context) {
     val dao = database.sessionDao()
     val eventLog = EventLog()
     val inspector = GattInspector(context, scope)
-    val healthConnect = HealthConnectWriter(context)
+    val healthConnect = HealthConnectWriter(context) { eventLog.add("Health Connect", it) }
     val recorder = MutableStateFlow(RecorderState())
 
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)

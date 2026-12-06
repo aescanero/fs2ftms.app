@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
 import io.github.aescanero.ftmslab.DeviceSettings
+import io.github.aescanero.ftmslab.HealthConnectResult
 import io.github.aescanero.ftmslab.HealthConnectStatus
 import io.github.aescanero.ftmslab.SyncState
 import java.text.DateFormat
@@ -216,6 +217,7 @@ data class HealthConnectUi(
     val pending: Int?,
     val busy: Boolean,
     val permissions: Set<String>,
+    val result: HealthConnectResult? = null,
 )
 
 @Composable
@@ -254,6 +256,21 @@ private fun HealthConnectSection(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.hc_send_pending, pending)) }
                 pending == 0 -> Text(stringResource(R.string.hc_all_sent), style = MaterialTheme.typography.bodySmall)
+            }
+            // Resultado del último envío manual: sin él, un fallo pasaba desapercibido.
+            state.result?.takeIf { !state.busy }?.let { result ->
+                Text(
+                    stringResource(R.string.hc_send_result, result.sent, result.failed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (result.failed > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                result.error?.let {
+                    Text(
+                        stringResource(R.string.hc_send_error, it),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
         }
     }

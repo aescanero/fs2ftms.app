@@ -42,7 +42,19 @@ enum class HealthConnectStatus {
  * series de pulso, potencia y velocidad. Cada registro lleva un identificador propio derivado de la
  * sesión, así que reenviar una sesión la actualiza en lugar de duplicarla.
  */
-class HealthConnectWriter(private val context: Context) {
+class HealthConnectWriter(private val context: Context, private val log: (String) -> Unit = {}) {
+    /** Motivo técnico (en inglés) del último envío fallido, o null si el último fue bien. */
+    @Volatile
+    var lastError: String? = null
+        private set
+
+    private fun fail(session: SessionEntity, reason: String): Boolean {
+        val message = "Session ${session.startedAtMs}: $reason"
+        lastError = message
+        log(message)
+        return false
+    }
+
     private val types: List<KClass<out Record>> = listOf(
         ExerciseSessionRecord::class,
         DistanceRecord::class,
@@ -72,16 +84,20 @@ class HealthConnectWriter(private val context: Context) {
 
     /** Escribe una sesión; devuelve false si no se pudo (sin Health Connect, sin permisos o error). */
     suspend fun write(session: SessionEntity, samples: List<SampleEntity>): Boolean {
-        if (session.machineName == DemoWorkout.NAME || samples.isEmpty()) return false
-        val client = client() ?: return false
-        val granted = runCatching { client.permissionController.getGrantedPermissions() }.getOrNull().orEmpty()
+        if (session.machineName == DemoWorkout.NAME) return fail(session, "demo sessions are not sent")
+        val client = client() ?: return fail(session, "Health Connect not available")
+        val granted = runCatching { client.permissionController.getGrantedPermissions() }
+            .getOrElse { return fail(session, "cannot read permissions: ${it.message}") }
         fun allowed(type: KClass<out Record>) = HealthPermission.getWritePermission(type) in granted
-        if (!allowed(ExerciseSessionRecord::class)) return false
+        if (!allowed(ExerciseSessionRecord::class)) return fail(session, "exercise write permission not granted")
+        // Sin muestras (p. ej. una sesión antigua) se envían igual la sesión, la distancia y las calorías.
+        val lastSampleMs = samples.lastOrNull()?.timestampMs?.plus(1000) ?: 0L
+        if (maxOf(session.endedAtMs, lastSampleMs) <= session.startedAtMs) return fail(session, "session has no duration")
 
         val zone = ZoneId.systemDefault()
         val start = Instant.ofEpochMilli(session.startedAtMs)
         // Las muestras deben quedar dentro del intervalo: el final nunca antes de la última muestra.
-        val end = Instant.ofEpochMilli(maxOf(session.endedAtMs, samples.last().timestampMs + 1000))
+        val end = Instant.ofEpochMilli(maxOf(session.endedAtMs, lastSampleMs))
         val startOffset = zone.rules.getOffset(start)
         val endOffset = zone.rules.getOffset(end)
         // La versión crece en cada envío: así un reenvío (p. ej. tras corregir calorías) actualiza los datos.
@@ -92,7 +108,9 @@ class HealthConnectWriter(private val context: Context) {
             clientRecordVersion = version,
         )
         // Una muestra cada 5 s basta para las series y mantiene los registros pequeños.
+        // Solo muestras dentro del intervalo: Health Connect rechaza el registro entero si alguna queda fuera.
         val series = samples.filterIndexed { index, _ -> index % 6 == 0 }
+            .filter { it.timestampMs >= session.startedAtMs && it.timestampMs < end.toEpochMilli() }
 
         val records = buildList<Record> {
             add(
@@ -178,6 +196,12 @@ class HealthConnectWriter(private val context: Context) {
                 )
             }
         }
-        return runCatching { client.insertRecords(records) }.isSuccess
+        return runCatching { client.insertRecords(records) }.fold(
+            onSuccess = {
+                lastError = null
+                true
+            },
+            onFailure = { fail(session, "insert failed: ${it.javaClass.simpleName}: ${it.message}") },
+        )
     }
 }

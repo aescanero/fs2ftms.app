@@ -48,6 +48,8 @@ data class HistorySummary(
     val monthly: List<Pair<YearMonth, PeriodStats>> = emptyList(),
 )
 
+data class HealthConnectResult(val sent: Int, val failed: Int, val error: String?)
+
 data class Comparison(
     val params: List<StatParam>,
     /** Valor de cada parámetro en la sesión en curso o en la última sesión. */
@@ -136,6 +138,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _healthConnectPending = MutableStateFlow<Int?>(null)
     val healthConnectPending: StateFlow<Int?> = _healthConnectPending.asStateFlow()
 
+    /** Resultado del último envío manual de pendientes, para mostrarlo en Ajustes. */
+    private val _healthConnectResult = MutableStateFlow<HealthConnectResult?>(null)
+    val healthConnectResult: StateFlow<HealthConnectResult?> = _healthConnectResult.asStateFlow()
+
     private val _healthConnectBusy = MutableStateFlow(false)
     val healthConnectBusy: StateFlow<Boolean> = _healthConnectBusy.asStateFlow()
 
@@ -165,13 +171,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_healthConnectBusy.value) return
         _healthConnectBusy.value = true
         viewModelScope.launch(Dispatchers.IO) {
+            var sent = 0
+            var failed = 0
+            var error: String? = null
             try {
                 container.dao.pendingHealthConnect(DemoWorkout.NAME).forEach { session ->
                     if (container.healthConnect.write(session, container.dao.samples(session.id))) {
                         container.dao.setHealthConnectAt(session.id, System.currentTimeMillis())
+                        sent++
+                    } else {
+                        failed++
+                        error = container.healthConnect.lastError
                     }
                 }
+            } catch (e: Exception) {
+                failed++
+                error = "${e.javaClass.simpleName}: ${e.message}"
+                container.eventLog.add("Health Connect", "Send pending failed: $error")
             } finally {
+                _healthConnectResult.value = HealthConnectResult(sent, failed, error)
                 _healthConnectBusy.value = false
                 refreshHealthConnect()
             }

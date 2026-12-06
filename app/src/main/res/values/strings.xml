@@ -58,6 +58,8 @@
     <string name="hc_auto_help">Zepp also saves the watch workout, so Health Connect will show two sessions for each workout.</string>
     <string name="hc_grant">Allow access</string>
     <string name="hc_not_granted">Allow FTMS Lab to save your sessions: exercise, distance, calories, heart rate, power and speed.</string>
+    <string name="hc_send_result">%1$d sent, %2$d failed</string>
+    <string name="hc_send_error">Error: %1$s</string>
     <string name="hc_send_pending">Send pending sessions (%1$d)</string>
     <string name="hc_sending">Sending…</string>
     <string name="hc_title">Health Connect</string>

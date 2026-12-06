@@ -103,6 +103,7 @@ fun AppScreen(
     val summary by vm.historySummary.collectAsStateWithLifecycle()
     val healthConnectStatus by vm.healthConnectStatus.collectAsStateWithLifecycle()
     val healthConnectPending by vm.healthConnectPending.collectAsStateWithLifecycle()
+    val healthConnectResult by vm.healthConnectResult.collectAsStateWithLifecycle()
     val healthConnectBusy by vm.healthConnectBusy.collectAsStateWithLifecycle()
     val syncState by vm.syncState.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -182,6 +183,7 @@ fun AppScreen(
                     enabled = settings.healthConnect,
                     pending = healthConnectPending,
                     busy = healthConnectBusy,
+                    result = healthConnectResult,
                     permissions = vm.healthConnectPermissions,
                 ),
                 onHealthConnectToggle = { vm.setHealthConnect(it) },
